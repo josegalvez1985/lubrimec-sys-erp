@@ -256,7 +256,7 @@ export function AjustarInventariosView() {
             <span className="font-semibold text-foreground">{fmtMiles(totalCosto)}</span>
           </p>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex flex-wrap gap-2 sm:shrink-0">
           {hayFiltro && (
             <Button variant="outline" size="sm" onClick={limpiar}>
               <X className="mr-2 h-4 w-4" />
