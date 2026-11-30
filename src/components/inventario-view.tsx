@@ -305,6 +305,9 @@ function InventarioDialog({
   const [saving, setSaving] = useState(false);
   const [buscandoBarra, setBuscandoBarra] = useState(false);
   const ultimaBarra = useRef("");
+  // En el celular no se enfoca solo el código de barras: abriría el teclado y
+  // taparía medio modal apenas se abre.
+  const esTactil = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
   // Sincroniza el form al abrir según el ítem seleccionado.
   const [lastKey, setLastKey] = useState("");
@@ -388,7 +391,7 @@ function InventarioDialog({
         setCodBarra("");
         ultimaBarra.current = "";
         setCantidadFisica(null);
-        setTimeout(() => document.getElementById("cod_barra")?.focus(), 0);
+        if (!esTactil) setTimeout(() => document.getElementById("cod_barra")?.focus(), 0);
       }
       onSaved(!otro);
     } catch (err) {
@@ -438,7 +441,7 @@ function InventarioDialog({
                 <Barcode className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="cod_barra"
-                  autoFocus
+                  autoFocus={!esTactil}
                   value={codBarra}
                   onChange={(e) => setCodBarra(e.target.value)}
                   onKeyDown={(e) => {

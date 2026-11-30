@@ -266,9 +266,9 @@ CREATE OR REPLACE PACKAGE BODY PKG_PLANILLA_INV_LUBRIMEC AS
     END IF;
 
     INSERT INTO inventario (cantidad_fisica, fecha, id_articulo, cod_empresa, cantidad_sistema)
-    -- cantidad_fisica NULL = pendiente de contar (0 = contado con 0).
-    -- Rollback: SELECT 0, SYSDATE, a.id_articulo, a.cod_empresa, 0
-    SELECT NULL, SYSDATE, a.id_articulo, a.cod_empresa, 0
+    -- cantidad_fisica 0: INVENTARIO.CANTIDAD_FISICA es NOT NULL en la BD (con NULL
+    -- daba ORA-01400). Para usar NULL = pendiente hay que hacer antes la columna nullable.
+    SELECT 0, SYSDATE, a.id_articulo, a.cod_empresa, 0
       FROM articulos a
      WHERE a.cod_empresa = p_cod_empresa
        AND NVL(a.es_activo, 'N') = 'N'
