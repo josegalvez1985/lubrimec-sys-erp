@@ -10,7 +10,8 @@ por WhatsApp. Frontend **TanStack Start** (React 19) sobre backend **Oracle APEX
   (`resolve.tsconfigPaths: true`, desde Vite 7); ya no se usa el plugin `vite-tsconfig-paths`.
 - **Servidor:** Nitro (Node). Gestor de paquetes: **npm**.
 - **Backend:** Oracle APEX/ORDS (esquema `JOSEGALVEZ`, módulo `lubrimec`). Auth con token Bearer
-  (6 h, tabla `LUBRIMEC_TOKENS`). Las credenciales las valida APEX; los **usuarios bloqueados**
+  (6 h, tabla `LUBRIMEC_TOKENS`), **una sesión por dispositivo**: el mismo usuario puede estar en
+  la PC y en el celular a la vez sin que uno cierre la sesión del otro. Las credenciales las valida APEX; los **usuarios bloqueados**
   (`ACCOUNT_LOCKED`) se rechazan en el login **y** en cada request, así bloquear a alguien en APEX
   le corta también la sesión que ya tenía abierta (`PKG_AUTH_LUBRIMEC.usuario_bloqueado`).
 - **Móvil:** APK Android vía Capacitor (WebView que carga la app publicada).

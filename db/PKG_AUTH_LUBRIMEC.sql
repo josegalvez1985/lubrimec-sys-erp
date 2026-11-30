@@ -8,6 +8,11 @@
 --   1) LOGIN         → no emite token (el usuario ve el motivo en el mensaje).
 --   2) VALIDAR_TOKEN → corta la sesión YA abierta; sin esto el bloqueado seguía
 --                      operando hasta 6 h con el token que ya tenía.
+--
+-- SESIONES: una por dispositivo. El mismo usuario puede estar logueado en la PC y
+-- en el celular a la vez; cada uno tiene su token (ver LOGIN).
+-- Al final del archivo, bloque INDEPENDIENTE (opcional) con el job que purga los
+-- tokens vencidos: con varias sesiones por usuario la tabla crece mas rapido.
 
 create or replace PACKAGE BODY PKG_AUTH_LUBRIMEC AS
 
@@ -104,10 +109,13 @@ BEGIN
         l_token := generar_token(p_usuario);
         -- Vencimiento del token: 6 horas.
         l_exp := SYSTIMESTAMP + NUMTODSINTERVAL(6 * 60 * 60, 'SECOND');
-        UPDATE LUBRIMEC_TOKENS
-        SET ACTIVO = 'N'
-        WHERE USUARIO = UPPER(p_usuario)
-        AND ACTIVO = 'S';
+        -- Una sesion por dispositivo: NO se desactivan los tokens anteriores del
+        -- usuario. Antes el login los desactivaba y entrar desde el celular sacaba
+        -- de la sesion a la PC (y viceversa). Cada token vence solo a sus 6 h, el
+        -- logout cierra solo el suyo y el bloqueo en APEX los corta a todos.
+        -- Rollback: volver a poner aca
+        --   UPDATE LUBRIMEC_TOKENS SET ACTIVO = 'N'
+        --    WHERE USUARIO = UPPER(p_usuario) AND ACTIVO = 'S';
         INSERT INTO LUBRIMEC_TOKENS (TOKEN, USUARIO, FECHA_CREACION, FECHA_EXPIRACION, ACTIVO)
         VALUES (l_token, UPPER(p_usuario), SYSTIMESTAMP, l_exp, 'S');
         COMMIT;
@@ -177,7 +185,8 @@ BEGIN
     IF usuario_bloqueado(l_usuario) IS NOT NULL THEN
         -- Devolver NULL basta: cada paquete responde 401 'Token invalido o expirado'
         -- y el front cierra la sesion. No se hace DML aca (es el camino caliente de
-        -- TODA lectura); el token queda desactivado en el proximo intento de login.
+        -- TODA lectura); los tokens se desactivan en el proximo intento de login
+        -- (rama de cuenta bloqueada) o vencen solos.
         RETURN NULL;
     END IF;
 
@@ -188,4 +197,25 @@ EXCEPTION
 END validar_token;
 
 END PKG_AUTH_LUBRIMEC;
+/
+
+-- ---------------------------------------------------------------------------
+-- BLOQUE INDEPENDIENTE (opcional): purga diaria de tokens vencidos hace mas de
+-- 7 dias. Se puede ejecutar aparte; si el job ya existe no hace nada.
+-- Verificar: SELECT job_name, enabled, last_start_date FROM user_scheduler_jobs
+--             WHERE job_name = 'JOB_PURGAR_LUBRIMEC_TOKENS';
+-- Rollback:  BEGIN DBMS_SCHEDULER.DROP_JOB('JOB_PURGAR_LUBRIMEC_TOKENS'); END;
+-- ---------------------------------------------------------------------------
+BEGIN
+  DBMS_SCHEDULER.CREATE_JOB(
+    job_name        => 'JOB_PURGAR_LUBRIMEC_TOKENS',
+    job_type        => 'PLSQL_BLOCK',
+    job_action      => 'BEGIN DELETE FROM LUBRIMEC_TOKENS WHERE FECHA_EXPIRACION < SYSTIMESTAMP - 7; COMMIT; END;',
+    start_date      => SYSTIMESTAMP,
+    repeat_interval => 'FREQ=DAILY;BYHOUR=3',
+    enabled         => TRUE);
+EXCEPTION
+  WHEN OTHERS THEN
+    IF SQLCODE != -27477 THEN RAISE; END IF; -- ORA-27477: el job ya existe
+END;
 /

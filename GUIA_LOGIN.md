@@ -29,7 +29,11 @@ Decisiones de fondo, para no re-discutirlas:
 
 - **Token opaco en tabla**, no JWT: `RAWTOHEX(SYS_GUID())` x2, guardado en `<APP>_TOKENS` con fecha
   de expiración. Simple, revocable (logout = `ACTIVO='N'`) y sin librerías.
-- **Un solo token activo por usuario:** el login desactiva los anteriores antes de insertar.
+- **Una sesión por dispositivo:** el login **no** desactiva los tokens anteriores del usuario, así
+  el mismo usuario puede estar en la PC y en el celular a la vez sin que uno saque al otro. Cada
+  token vence a sus 6 h, el logout cierra solo el suyo y el bloqueo en APEX los corta a todos.
+  (Antes el login los desactivaba: entrar desde el celular cerraba la sesión de la PC.) Con
+  varias sesiones por usuario la tabla crece más rápido: conviene el job de purga de 1.1.
 - **Las credenciales las valida APEX**, no una tabla propia: los usuarios son los del workspace
   APEX. Si el proyecto nuevo tiene su propia tabla de usuarios, lo que cambia es
   `credenciales_validas` y `usuario_bloqueado` (ver 1.2).
@@ -192,9 +196,10 @@ BEGIN
         l_token := generar_token(p_usuario);
         l_exp   := SYSTIMESTAMP + NUMTODSINTERVAL(6 * 60 * 60, 'SECOND');  -- 6 horas
 
-        -- Un solo token activo por usuario: desactiva los anteriores.
-        UPDATE <APP>_TOKENS SET ACTIVO = 'N'
-         WHERE USUARIO = UPPER(p_usuario) AND ACTIVO = 'S';
+        -- Una sesion por dispositivo: NO se desactivan los tokens anteriores.
+        -- (Para un solo token activo por usuario, agregar aca:
+        --   UPDATE <APP>_TOKENS SET ACTIVO = 'N'
+        --    WHERE USUARIO = UPPER(p_usuario) AND ACTIVO = 'S';)
 
         INSERT INTO <APP>_TOKENS (TOKEN, USUARIO, FECHA_CREACION, FECHA_EXPIRACION, ACTIVO)
         VALUES (l_token, UPPER(p_usuario), SYSTIMESTAMP, l_exp, 'S');
