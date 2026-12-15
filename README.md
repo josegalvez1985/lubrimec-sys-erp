@@ -384,9 +384,14 @@ mismo permiso de Roles de Páginas. Las páginas propias se dan de alta desde **
 - **Existencia de Artículos** (page_id 70) — existencia agrupada por artículo (suma de sus
   movimientos) y costo. Búsqueda, imagen y facetas Rubro, OEM y **¿Bien de uso?** (Sí/No: Sí son
   los que no se venden, como una notebook o una mesa). Filtro **Existencia** Con/Sin/Todos: arranca
-  en Todos, y cero, negativo o sin dato cuentan como "Sin". La columna **Rubro** se oculta en la
-  grilla y en el Excel con un solo rubro filtrado; con varios sigue visible. La faceta y la columna
-  Rubro aparecen cuando el servidor tiene la versión nueva del reporte. El **costo** es el guardado
+  en Todos, y cero, negativo o sin dato cuentan como "Sin". La faceta Rubro tiene un interruptor
+  **Incluir / Excluir** (2026-12-15): en Incluir (por defecto) quedan solo los rubros marcados; en
+  Excluir se ocultan y se ve el resto. «Limpiar» vuelve a Incluir. La grilla arranca **ordenada por
+  Rubro ascendente** (sin rubro al final). La columna **Rubro** se oculta en la grilla, el Excel y
+  el PDF solo con exactamente un rubro incluido; con varios, o en modo Excluir, sigue visible. La
+  faceta y la columna Rubro aparecen cuando el servidor tiene la versión nueva del reporte.
+  **Exportar a PDF** (2026-12-15): lo mismo que se ve (filas filtradas, incluida la búsqueda de la
+  grilla, y columnas visibles), con los filtros aplicados en el subtítulo y los totales al pie. El **costo** es el guardado
   en el artículo o, si no tiene (los bienes de uso nunca reciben precio de venta), el de la última
   compra; sin ninguna compra se ve "—" y no suma al total. **Costo último y total costo solo para
   JOSEG** (permiso por usuario). Quien ve costos tiene además un campo **Depreciación %**: con un

@@ -4,12 +4,13 @@ import {
   ArrowUp,
   ArrowUpDown,
   FileSpreadsheet,
+  FileText,
   Filter,
   Search,
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import { exportarExcel } from "@/lib/export";
+import { exportarExcel, exportarPdf } from "@/lib/export";
 import { coincide, tokensBusqueda } from "@/lib/busqueda";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
@@ -88,6 +89,7 @@ export function DataTable<T>({
   initialSort,
   dense: denseProp,
   exportName,
+  exportPdf,
   cargando = false,
   principal: principalKey,
 }: {
@@ -106,6 +108,14 @@ export function DataTable<T>({
   dense?: boolean;
   // Nombre base del archivo Excel. Si se omite, no se muestra el botón de export.
   exportName?: string;
+  // Opcional: agrega el botón PDF con las mismas filas y columnas visibles que el Excel.
+  // `subtitulo` lleva los filtros de la vista; `pie` arma la fila de totales para las
+  // columnas visibles (mismo orden que `cols`).
+  exportPdf?: {
+    titulo: string;
+    subtitulo?: string;
+    pie?: (rows: T[], cols: Column<T>[]) => string[];
+  };
   // true mientras la consulta no trajo datos: muestra filas esqueleto en vez de
   // "Sin registros" (que antes aparecía durante la carga).
   cargando?: boolean;
@@ -260,6 +270,27 @@ export function DataTable<T>({
     });
   }
 
+  function exportarEnPdf() {
+    if (!exportPdf) return;
+    const fmtPdf = new Intl.NumberFormat("es-PY", { maximumFractionDigits: 2 });
+    const cols = visibles.filter((c) => c.accessor);
+    const fecha = new Date().toLocaleDateString("es-PY");
+    void exportarPdf({
+      titulo: exportPdf.titulo,
+      subtitulo: [exportPdf.subtitulo, fecha].filter(Boolean).join(" | "),
+      columnas: cols.map((c) => c.header),
+      // Números con separador de miles (regla del proyecto), salvo los ids.
+      filas: procesadas.map((row) =>
+        cols.map((c) => {
+          const v = val(row, c);
+          if (v == null) return "";
+          return typeof v === "number" && !c.key.startsWith("id_") ? fmtPdf.format(v) : String(v);
+        }),
+      ),
+      pie: exportPdf.pie?.(procesadas, cols),
+    });
+  }
+
   return (
     <div className="space-y-3">
       {/* Toolbar */}
@@ -328,6 +359,20 @@ export function DataTable<T>({
           >
             <FileSpreadsheet className="h-4 w-4" />
             <span className="hidden sm:inline">Excel</span>
+          </Button>
+        )}
+
+        {exportPdf && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={exportarEnPdf}
+            disabled={procesadas.length === 0}
+            aria-label="Exportar a PDF"
+            className="h-[var(--control-h-lg)] gap-2"
+          >
+            <FileText className="h-4 w-4" />
+            <span className="hidden sm:inline">PDF</span>
           </Button>
         )}
 

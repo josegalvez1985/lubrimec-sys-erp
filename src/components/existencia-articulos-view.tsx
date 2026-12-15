@@ -42,6 +42,8 @@ export function ExistenciaArticulosView() {
   const appUser = getSesion()?.app_user ?? "";
   const [busqueda, setBusqueda] = useState("");
   const [rubroSel, setRubroSel] = useState<Set<string>>(new Set());
+  // Incluir (default): quedarse solo con los rubros marcados. Excluir: ocultarlos.
+  const [excluirRubro, setExcluirRubro] = useState(false);
   const [oemSel, setOemSel] = useState<Set<string>>(new Set());
   const [activoSel, setActivoSel] = useState<Set<string>>(new Set());
   const [estadoSel, setEstadoSel] = useState<Set<string>>(new Set([ESTADO_DEFAULT]));
@@ -76,7 +78,12 @@ export function ExistenciaArticulosView() {
     const hayExistencia = (r.cantidad ?? 0) > 0;
     if (existenciaSel === "con" && !hayExistencia) return false;
     if (existenciaSel === "sin" && hayExistencia) return false;
-    if (ignora !== "rubro" && rubroSel.size > 0 && !rubroSel.has(r.desc_rubro ?? "")) return false;
+    if (
+      ignora !== "rubro" &&
+      rubroSel.size > 0 &&
+      rubroSel.has(r.desc_rubro ?? "") === excluirRubro
+    )
+      return false;
     if (ignora !== "oem" && oemSel.size > 0 && !oemSel.has(r.codigo_oem ?? "")) return false;
     if (ignora !== "activo" && activoSel.size > 0 && !activoSel.has(r.es_activo ?? ""))
       return false;
@@ -99,7 +106,16 @@ export function ExistenciaArticulosView() {
       .sort((a, b) => a.valor.localeCompare(b.valor));
   };
 
-  const deps = [filas, busqueda, rubroSel, oemSel, activoSel, estadoSel, existenciaSel];
+  const deps = [
+    filas,
+    busqueda,
+    rubroSel,
+    excluirRubro,
+    oemSel,
+    activoSel,
+    estadoSel,
+    existenciaSel,
+  ];
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const facetRubro = useMemo(() => facet("desc_rubro", "rubro"), deps);
   // Sin el .sql nuevo en la BD el campo no llega: la faceta no aparece, el resto sigue igual.
@@ -124,6 +140,7 @@ export function ExistenciaArticulosView() {
   const limpiar = () => {
     setBusqueda("");
     setRubroSel(new Set());
+    setExcluirRubro(false);
     setOemSel(new Set());
     setActivoSel(new Set());
     setEstadoSel(new Set([ESTADO_DEFAULT]));
@@ -140,6 +157,21 @@ export function ExistenciaArticulosView() {
     activoSel.size > 0 ||
     (hayEstado && !estadoEsDefault) ||
     existenciaSel !== "todos";
+
+  // Subtítulo del PDF: filtros de la vista (la búsqueda/filtros propios de la grilla
+  // no se listan, pero las filas del PDF sí los respetan).
+  const subtituloPdf = [
+    busqueda.trim() && `Búsqueda: ${busqueda.trim()}`,
+    existenciaSel !== "todos" && `Existencia: ${existenciaSel === "con" ? "con" : "sin"}`,
+    hayEstado && estadoSel.size > 0 && `Estado: ${[...estadoSel].map(etiquetaEstado).join(", ")}`,
+    rubroSel.size > 0 &&
+      `Rubros ${excluirRubro ? "excluidos" : "incluidos"}: ${[...rubroSel].join(", ")}`,
+    oemSel.size > 0 && `OEM: ${[...oemSel].join(", ")}`,
+    activoSel.size > 0 && `Bien de uso: ${[...activoSel].map(etiquetaSiNo).join(", ")}`,
+    deprecPct > 0 && veCosto && `Depreciación: ${deprecPct}%`,
+  ]
+    .filter(Boolean)
+    .join(" | ");
 
   const COLUMNAS: Column<ExistenciaArticulo>[] = [
     {
@@ -183,7 +215,7 @@ export function ExistenciaArticulosView() {
     },
     // Con un solo rubro filtrado la columna sobra; con varios sigue siendo útil para
     // distinguirlos. El Excel sale de estas mismas columnas.
-    ...(hayRubros && rubroSel.size !== 1
+    ...(hayRubros && (excluirRubro || rubroSel.size !== 1)
       ? ([
           {
             key: "desc_rubro",
@@ -378,12 +410,32 @@ export function ExistenciaArticulosView() {
               />
             )}
             {hayRubros && (
-              <Faceta
-                titulo="Rubro"
-                valores={facetRubro}
-                seleccion={rubroSel}
-                onToggle={(v) => toggle(rubroSel, setRubroSel, v)}
-              />
+              <div className="space-y-1.5">
+                <div className="flex gap-2" role="group" aria-label="Modo del filtro de rubro">
+                  {[
+                    { excluir: false, label: "Incluir" },
+                    { excluir: true, label: "Excluir" },
+                  ].map(({ excluir, label }) => (
+                    <Button
+                      key={label}
+                      type="button"
+                      variant={excluirRubro === excluir ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setExcluirRubro(excluir)}
+                      aria-pressed={excluirRubro === excluir}
+                      className="min-h-11 flex-1 sm:min-h-0"
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+                <Faceta
+                  titulo={excluirRubro ? "Rubro (excluir)" : "Rubro"}
+                  valores={facetRubro}
+                  seleccion={rubroSel}
+                  onToggle={(v) => toggle(rubroSel, setRubroSel, v)}
+                />
+              </div>
             )}
             <Faceta
               titulo="Código OEM"
@@ -407,7 +459,25 @@ export function ExistenciaArticulosView() {
               getRowId={(r) => r.id_articulo}
               globalSearch={false}
               exportName="existencia-articulos"
-              initialSort={{ key: "cantidad", dir: "asc" }}
+              exportPdf={{
+                titulo: "Existencia de Artículos",
+                subtitulo: subtituloPdf,
+                // Mismos totales que el pie de la grilla, solo en las columnas visibles.
+                pie: (rows, cols) =>
+                  cols.map((c) => {
+                    if (c.key === "desc_articulo") return "Total";
+                    const suma = (f: (r: ExistenciaArticulo) => number | null | undefined) =>
+                      fmtNum(rows.reduce((a, r) => a + (f(r) ?? 0), 0));
+                    if (c.key === "cantidad") return suma((r) => r.cantidad);
+                    if (c.key === "total_costo") return suma((r) => r.total_costo);
+                    if (c.key === "depreciacion") return suma((r) => depreciacion(r, deprecPct));
+                    if (c.key === "valor_neto") return suma((r) => valorNeto(r, deprecPct));
+                    return "";
+                  }),
+              }}
+              // Por rubro (sin rubro al final). Si la columna Rubro no está (un solo rubro
+              // incluido o BD sin el campo), el orden se ignora: queda el del servidor.
+              initialSort={{ key: "desc_rubro", dir: "asc" }}
             />
           </div>
         </div>

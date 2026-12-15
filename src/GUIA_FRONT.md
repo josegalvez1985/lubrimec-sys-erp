@@ -631,11 +631,20 @@ Notas de `Column<T>`:
 - **Export Excel** (`exportName`): exporta las columnas **visibles** con `accessor` y las filas
   **ya filtradas/ordenadas** (lo que se ve en pantalla), reusando `exportarExcel` de
   `src/lib/export.ts`. Sin `exportName` no se muestra el botón.
+- **Export PDF** (prop opcional `exportPdf={{ titulo, subtitulo?, pie? }}`): botón "PDF" con las
+  **mismas** filas y columnas que el Excel, vía `exportarPdf` (logo, título, `compress`, pestaña
+  nueva). Se resuelve dentro del DataTable porque la búsqueda, los filtros por columna y el orden
+  son internos: un PDF armado en la vista no los vería. `subtitulo` lleva los filtros propios de la
+  vista (la fecha se agrega sola); `pie: (rows, cols) => string[]` arma los totales en el orden de
+  `cols` (las columnas visibles, así una restringida oculta no aparece). Los números salen con
+  separador de miles, salvo las columnas cuya `key` empieza con `id_`. Sin la prop no aparece.
+  Modelo: `existencia-articulos-view` (2026-12-15).
 - **Columna condicional** (ocultarla según un filtro): armar `columns` con un spread condicional;
   el Excel la sigue solo, sin código aparte. Si esa columna tenía orden o filtro activo, se
-  ignoran mientras no está y vuelven con ella. Modelo: en `existencia-articulos-view`, Rubro se
-  oculta con exactamente un rubro filtrado (con varios sirve para distinguirlos) y también si la
-  BD todavía no manda el campo.
+  ignoran mientras no está y vuelven con ella (también el `initialSort`). Modelo: en
+  `existencia-articulos-view`, Rubro se oculta con exactamente un rubro incluido (con varios, o en
+  modo Excluir, sirve para distinguirlos) y también si la BD todavía no manda el campo; la grilla
+  arranca ordenada por Rubro y, sin esa columna, queda el orden del servidor.
 
 ## Responsive: escala fluida + Web/Mobile (regla del proyecto)
 
@@ -743,6 +752,11 @@ Uso desde JSX con arbitrary values de Tailwind v4 (verificados en el CSS compila
   valor crudo). Para campos `S`/`N`: `etiqueta={etiquetaSiNo}` de `@/lib/utils`; nunca mostrar la
   letra. Sidebar en `<aside className="space-y-5">`. Modelos: `existencia-articulos-view`,
   `compras-articulos-view`, `ficha-articulos-view`, `articulos-sin-barra-view`.
+  - **Incluir / Excluir** (cuando hace falta sacar algunos valores en vez de elegir unos pocos): se
+    resuelve en la vista, sin tocar `<Faceta>`: un estado booleano, dos `Button` con `aria-pressed`
+    encima de la faceta y la condición `sel.has(valor) === excluir` en el filtro. Sin nada marcado
+    no filtra; «Limpiar» vuelve a Incluir; los conteos `(N)` no cambian. Modelo: Rubro en
+    `existencia-articulos-view` (2026-12-15).
 - **`es_activo` no es "artículo habilitado":** `S` = bien de uso, `N` = mercadería de venta (ver
   `db/GUIA_ENDPOINTS.md`). En un filtro nuevo, titularlo **¿Bien de uso?**. Lo que dice si está
   habilitado es `estado`.
