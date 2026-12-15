@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git ls-files *)",
+      "Bash(npx tsc *)",
+      "Bash(npx eslint *)",
+      "Bash(npm run build)",
+      "Bash(npm run lint)",
+      "Bash(npm audit *)",
+      "Bash(gh run list *)",
+      "Bash(gh run view *)",
+      "PowerShell(npx tsc *)",
+      "PowerShell(npx eslint *)",
+      "PowerShell(npm run build)",
+      "PowerShell(gh run list *)",
+      "PowerShell(gh run view *)"
+    ],
+    "deny": [
+      "Read(./keystore-base64.txt)",
+      "Read(./*.keystore)",
+      "Read(./*.jks)"
+    ]
+  }
+}
